@@ -2,7 +2,7 @@ package com.snkrlab.ordenes.service;
 
 import com.snkrlab.ordenes.model.DetalleOrden;
 import com.snkrlab.ordenes.model.Orden;
-import com.snkrlab.ordenes.rabbitmq.VentaRegistradaMensaje;
+import com.snkrlab.ordenes.kafka.VentaRegistradaMensaje;
 import com.snkrlab.ordenes.repository.OrdenRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.Objects;
@@ -62,7 +63,7 @@ public class OrdenService {
 
         Orden orden = new Orden();
         orden.setUsuarioId(usuarioId);
-        orden.setFecha(LocalDateTime.now());
+        orden.setFecha(LocalDateTime.now(ZoneOffset.UTC));
         orden.setEstado("REGISTRADA");
 
         int total = 0;
@@ -155,9 +156,8 @@ public class OrdenService {
     }
 
     public List<Orden> obtenerPorUsuario(String usuarioId) {
-        return ordenRepository.findByUsuarioIdOrderByFechaDesc(
-                usuarioId
-        );
+        return ordenRepository.findByUsuarioIdOrderByFechaDesc(usuarioId).stream()
+                .filter(EstadoOrden::compraExitosa).toList();
     }
 
     public Orden obtenerPorId(Long id, String usuarioId) {

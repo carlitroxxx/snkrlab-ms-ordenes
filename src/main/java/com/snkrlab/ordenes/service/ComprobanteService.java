@@ -12,10 +12,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Locale;
 
 @Service
 public class ComprobanteService {
+    private static final DateTimeFormatter FECHA_COMPROBANTE = DateTimeFormatter
+            .ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.of("America/Santiago"));
 
     private final OrdenService ordenService;
     private final RabbitTemplate rabbitTemplate;
@@ -50,9 +54,6 @@ public class ComprobanteService {
         moneda.setMinimumFractionDigits(0);
         moneda.setMaximumFractionDigits(0);
 
-        DateTimeFormatter formatoFecha =
-                DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-
         StringBuilder contenido = new StringBuilder();
 
         contenido.append("SNKRLAB\n");
@@ -65,7 +66,7 @@ public class ComprobanteService {
                 .append("\n");
 
         contenido.append("Fecha: ")
-                .append(orden.getFecha().format(formatoFecha))
+                .append(FECHA_COMPROBANTE.format(orden.getFecha().toInstant(ZoneOffset.UTC)))
                 .append("\n");
 
         contenido.append("Estado: ")

@@ -21,6 +21,12 @@ public class PagoValidacionService {
     }
 
     public PagoConsultaDTO validar(Orden orden, Long pagoId, Jwt jwt) {
+        PagoConsultaDTO pago = consultarPropio(orden, pagoId, jwt);
+        validarDatos(orden, pagoId, orden.getUsuarioId(), pago);
+        return pago;
+    }
+
+    public PagoConsultaDTO consultarPropio(Orden orden, Long pagoId, Jwt jwt) {
         if (jwt == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         boolean cognito = cognitoIssuer.equals(jwt.getClaimAsString("iss"));
         String id = cognito ? jwt.getSubject() : jwt.getClaimAsString("oid");
@@ -28,18 +34,21 @@ public class PagoValidacionService {
         String usuario = cognito ? "cognito:" + id : id;
         if (orden == null || !usuario.equals(orden.getUsuarioId()))
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Orden no encontrada.");
-        PagoConsultaDTO pago = pagos.consultar(pagoId, jwt);
-        validarDatos(orden, pagoId, usuario, pago);
-        return pago;
+        return pagos.consultar(pagoId, jwt);
     }
 
     public void validarDatos(Orden orden, Long pagoId, String usuario, PagoConsultaDTO pago) {
-        if (pago == null || !pagoId.equals(pago.id()) || !"APROBADO".equals(pago.resultado())
-                || !usuario.equals(pago.usuarioId()) || orden.getId() == null
+        if (pago == null || !"APROBADO".equals(pago.resultado()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El pago no está aprobado.");
+        validarCoincidencia(orden, pagoId, usuario, pago);
+    }
+
+    void validarCoincidencia(Orden orden, Long pagoId, String usuario, PagoConsultaDTO pago) {
+        if (pago == null || !pagoId.equals(pago.id()) || !usuario.equals(pago.usuarioId()) || orden.getId() == null
                 || !orden.getId().equals(pago.ordenId()) || orden.getTotal() == null
                 || !orden.getTotal().equals(pago.importe()) || orden.getMoneda() == null
                 || !orden.getMoneda().equals(pago.moneda())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El pago no corresponde a la orden o no esta aprobado.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El pago no corresponde a la orden.");
         }
     }
 }
